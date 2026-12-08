@@ -1,5 +1,6 @@
 module HaskLab.Query where
 import Text.Read (readMaybe)
+import HaskLab.Audit
 
 data StreamKind = KPrimes | KFib | KNat
   deriving (Show, Eq)
@@ -135,3 +136,10 @@ parseCommand line = case words line of
     (src, rpnTokens) <- parseSource rest
     flt <- parseRpn rpnTokens []
     return (CmdQuery (Query agg src flt))
+
+instance Reportable QueryResult where
+  toReport (ResList xs) = show xs
+  toReport (ResCount n) = show n
+  toReport (ResSum s) = show s
+  toReport (ResMax (Just m)) = show m
+  toReport (ResMax Nothing) = "none (empty result)"
