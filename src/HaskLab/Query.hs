@@ -75,3 +75,63 @@ parseSource ("upto" : limStr : sStr : rest) = do
   sk <- parseStreamKind sStr
   return (StreamTakeWhile lim sk, rest)
 parseSource _ = Left "Usage: <list|count|sum|max> <take k s | upto lim s> [RPN]"
+
+parseRpn :: [String] -> [FilterExpr] -> Either String FilterExpr
+parseRpn [] [res] = Right res
+parseRpn [] [] = Right AlwaysTrue
+parseRpn [] _ = Left "Invalid RPN expression (wrong number of operators or operands)."
+parseRpn ("NOT" : ts) (a : st) = parseRpn ts (Not a : st)
+parseRpn ("AND" : ts) (b : a : st) = parseRpn ts (And a b : st)
+parseRpn ("OR" : ts) (b : a : st) = parseRpn ts (Or a b : st)
+parseRpn (op : _) _ | op `elem` ["NOT", "AND", "OR"] =
+  Left ("Invalid RPN expression (not enough arguments for operator " ++ op ++ ").")
+parseRpn (tok : ts) st = parseAtom tok ts st
+
+parseAtom :: String -> [String] -> [FilterExpr] -> Either String FilterExpr
+parseAtom "prime" ts st = parseRpn ts (Pred PIsPrime : st)
+parseAtom "balanced" ts st = parseRpn ts (Pred PBalanced : st)
+parseAtom "nonmono" ts st = parseRpn ts (Pred PNonMono : st)
+parseAtom "palindrome" (bStr : ts) st = do
+  b <- parseInteger bStr
+  if b < 2
+    then Left ("Palindrome base must be at least 2: " ++ bStr)
+    else parseRpn ts (Pred (PIsPalindrome b) : st)
+parseAtom "mod" (mStr : rStr : ts) st = do
+  m <- parseInteger mStr
+  r <- parseInteger rStr
+  if m <= 0
+    then Left ("Modulus must be positive: " ++ mStr)
+    else parseRpn ts (Pred (PModEq m r) : st)
+parseAtom tok _ _ = Left ("Unknown token or missing arguments: " ++ tok)
+
+parsePositive :: String -> Either String Integer
+parsePositive s = do
+  n <- parseInteger s
+  if n < 1
+    then Left ("Expected a positive integer: " ++ s)
+    else Right n
+
+parseAggregation :: String -> Either String Aggregation
+parseAggregation "list" = Right AggList
+parseAggregation "count" = Right AggCount
+parseAggregation "sum" = Right AggSum
+parseAggregation "max" = Right AggMax
+parseAggregation s = Left ("Unknown command: " ++ s)
+
+parseCommand :: String -> Either String Command
+parseCommand line = case words line of
+  [] -> Left "Empty command. Type :help for the list of commands."
+  [":quit"] -> Right CmdQuit
+  [":help"] -> Right CmdHelp
+  [":trace", "on"] -> Right (CmdTrace True)
+  [":trace", "off"] -> Right (CmdTrace False)
+  (":trace" : _) -> Left "Usage: :trace on | :trace off"
+  ["analyze", nStr] -> CmdAnalyze <$> parsePositive nStr
+  ("analyze" : _) -> Left "Usage: analyze <n>"
+  ["pythagorean", nStr] -> CmdPythagorean <$> parsePositive nStr
+  ("pythagorean" : _) -> Left "Usage: pythagorean <n>"
+  (aggStr : rest) -> do
+    agg <- parseAggregation aggStr
+    (src, rpnTokens) <- parseSource rest
+    flt <- parseRpn rpnTokens []
+    return (CmdQuery (Query agg src flt))
