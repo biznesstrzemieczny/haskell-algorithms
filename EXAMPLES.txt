@@ -1,0 +1,6 @@
+analyze 284
+list take 5 primes palindrome 10 mod 4 1 AND
+count upto 10000 nat balanced nonmono AND
+list take 5 primes palindrome 10 AND
+pythagorean 12
+pythagorean 100
