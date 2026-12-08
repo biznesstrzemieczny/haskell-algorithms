@@ -1,0 +1,4 @@
+*.o
+*.hi
+hasklab
+hasklab-tests
