@@ -1,4 +1,4 @@
 *.o
 *.hi
-hasklab
-hasklab-tests
+/hasklab
+/hasklab-tests
