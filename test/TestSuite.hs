@@ -50,17 +50,20 @@ pythagoreanOk n = case prTriple (evalAudit (pythagorean n)) of
   Nothing -> n < 12
   Just (a, b, c) -> a * a + b * b == c * c && gcd a (gcd b c) == 1 && a + b + c <= n
 
+-- przykladowe obliczenie do testow monady: wynik 50, dziennik ["start", "x = 5"]
 sample :: Audit Integer
 sample = do
   tellAudit "start"
   tellAudit "x = 5"
   return 50
 
+-- jeden krok z wpisem do dziennika, np. step 7 -> wynik 8, dziennik ["step 7"]
 step :: Integer -> Audit Integer
 step x = do
   tellAudit ("step " ++ show x)
   return (x + 1)
 
+-- testy monady Audit i jej praw (tozsamosc lewa i prawa, lacznosc)
 auditTests :: [IO Bool]
 auditTests =
   [ checkEq "tellAudit adds one log entry" (runAudit (tellAudit "a")) ((), ["a"])
@@ -75,6 +78,7 @@ auditTests =
   , checkEq "monad law: associativity" ((sample >>= step) >>= step) (sample >>= (\x -> step x >>= step))
   ]
 
+-- testy rdzenia: dzielniki, klasyfikacja, liczby pierwsze, cyfry, Fibonacci, analyze
 engineTests :: [IO Bool]
 engineTests =
   [ checkEq "divisors 28" (divisors 28) [1, 2, 4, 7, 14, 28]
@@ -100,6 +104,7 @@ engineTests =
   , check "analyzeNumber writes at least 2 log entries" (length (snd (runAudit (analyzeNumber 284))) >= 2)
   ]
 
+-- testy wariantu D: balanced, nonmono i pythagorean
 variantTests :: [IO Bool]
 variantTests =
   [ check "balanced 3737 and 1231222 (examples from the task)" (balanced 3737 && balanced 1231222)
@@ -115,6 +120,7 @@ variantTests =
   , check "pythagorean 1..300 gives only valid primitive triples" (all pythagoreanOk [1 .. 300])
   ]
 
+-- poprawne linie i oczekiwany wynik parsowania
 validParserTests :: [IO Bool]
 validParserTests =
   [ checkEq "RPN example from the task"
@@ -138,6 +144,7 @@ validParserTests =
   , checkEq ":quit" (parseCommand ":quit") (Right CmdQuit)
   ]
 
+-- bledne linie, ktore parser musi odrzucic
 invalidLines :: [String]
 invalidLines =
   [ "list take 5 primes palindrome 10 AND" -- za malo argumentow dla AND (przyklad z tresci)
@@ -153,9 +160,11 @@ invalidLines =
   , "" -- pusta linia
   ]
 
+-- wszystkie testy parsera: poprawne linie i odrzucanie blednych
 parserTests :: [IO Bool]
 parserTests = validParserTests ++ map rejects invalidLines
 
+-- testy wykonania zapytan (evalQuery) na przykladach z tresci
 queryTests :: [IO Bool]
 queryTests =
   [ queryIs "list take 5 primes palindrome 10 mod 4 1 AND" (ResList [5, 101, 181, 313, 353])
@@ -168,6 +177,7 @@ queryTests =
   , check "evalQuery writes to the audit log" (not (null (queryLog "count take 3 nat")))
   ]
 
+-- grupy testow z naglowkami wypisywanymi przed kazda grupa
 sections :: [(String, [IO Bool])]
 sections =
   [ ("Audit (monada i prawa monady)", auditTests)
@@ -177,11 +187,13 @@ sections =
   , ("Zapytania (evalQuery)", queryTests)
   ]
 
+-- wypisuje naglowek grupy i uruchamia jej testy
 runSection :: (String, [IO Bool]) -> IO [Bool]
 runSection (title, tests) = do
   putStrLn ("== " ++ title)
   sequence tests
 
+-- uruchamia wszystkie grupy, wypisuje Passed x/y i konczy bledem, gdy cos nie przeszlo
 main :: IO ()
 main = do
   results <- concat <$> mapM runSection sections

@@ -7,11 +7,13 @@ import HaskLab.Audit (Audit, Reportable (..), runAudit)
 import HaskLab.Engine (analyzeNumber, pythagorean)
 import HaskLab.Query (Command (..), evalQuery, parseCommand)
 
+-- start programu: powitanie i petla REPL z wylaczonym sledzeniem
 main :: IO ()
 main = do
   putStrLn "HaskLab (wariant D). Wpisz :help, aby zobaczyc komendy."
   replLoop False
 
+-- petla REPL: czyta linie, wykonuje polecenie i wola sie znowu; traceOn = czy pokazywac [AUDIT]
 replLoop :: Bool -> IO ()
 replLoop traceOn = do
   putStr "hasklab> "
@@ -43,17 +45,20 @@ replLoop traceOn = do
           printAudited traceOn (evalQuery q)
           replLoop traceOn
 
+-- wypisuje dowolny wynik: linie [AUDIT] (gdy sledzenie wlaczone) i Wynik: ...
 printAudited :: Reportable a => Bool -> Audit a -> IO ()
 printAudited traceOn audit = do
   let (result, logs) = runAudit audit
   when traceOn (mapM_ (\entry -> putStrLn ("[AUDIT] " ++ entry)) logs)
   putStrLn ("Wynik: " ++ toReport result)
 
+-- przy ./hasklab < EXAMPLES.txt powtarza wczytana linie, zeby wyjscie wygladalo jak sesja
 echoIfRedirected :: String -> IO ()
 echoIfRedirected line = do
   interactive <- hIsTerminalDevice stdin
   unless interactive (putStrLn line)
 
+-- tekst wypisywany przez :help
 helpText :: String
 helpText =
   unlines
