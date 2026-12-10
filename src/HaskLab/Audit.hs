@@ -6,11 +6,11 @@ module HaskLab.Audit
   , Reportable(..)
   ) where
 
--- pierwsze pole to dziennik (lista wpisow), drugie to wynik
+-- obliczenie z dziennikiem: najpierw lista wpisow, potem wynik, np. Audit ["start"] 5
 data Audit a = Audit [String] a
   deriving (Show, Eq)
 
--- fmap zmienia tylko wynik, dziennika nie rusza
+-- fmap zmienia tylko wynik, dziennik zostaje, np. fmap (+1) (Audit ["a"] 1) -> Audit ["a"] 2
 instance Functor Audit where
   fmap f (Audit logs x) = Audit logs (f x)
 
@@ -19,27 +19,25 @@ instance Applicative Audit where
   pure x = Audit [] x
   Audit logsF f <*> Audit logsX x = Audit (logsF ++ logsX) (f x)
 
--- >>=: bierzemy wynik pierwszego kroku, przekazujemy go do k i doklejamy dziennik k na koniec.
--- Kazda linijka bloku do to wlasnie takie >>=, dlatego notatki sklejaja sie same.
+-- >>= przekazuje wynik do k i dokleja jego dziennik; tak dziala kazda linijka bloku do
 instance Monad Audit where
   return = pure
   Audit logsA a >>= k =
     let Audit logsB b = k a
     in Audit (logsA ++ logsB) b
 
--- dopisuje jeden wpis do dziennika (wynik: pusta krotka)
+-- dopisuje jeden wpis do dziennika, np. tellAudit "start" -> Audit ["start"] ()
 tellAudit :: String -> Audit ()
 tellAudit msg = Audit [msg] ()
 
--- zwraca wynik razem z dziennikiem
+-- wynik razem z dziennikiem, np. runAudit (Audit ["a"] 5) -> (5, ["a"])
 runAudit :: Audit a -> (a, [String])
 runAudit (Audit logs x) = (x, logs)
 
--- zwraca sam wynik, dziennik pomija
+-- sam wynik bez dziennika, np. evalAudit (Audit ["a"] 5) -> 5
 evalAudit :: Audit a -> a
 evalAudit (Audit _ x) = x
 
--- kazdy typ wyniku umie zamienic sie na tekst do wypisania w REPL;
--- instancje sa w Engine.hs (NumberProfile, PythagoreanResult) i Query.hs (QueryResult)
+-- typ, ktory umie sie wypisac w REPL; instancje sa w Engine.hs i Query.hs
 class Reportable a where
   toReport :: a -> String
